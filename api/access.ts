@@ -48,3 +48,24 @@ export function clientAccountFromRequest(
   if (!match) return null;
   return registry.get(tokenDigest(match[1])) ?? null;
 }
+
+export type InclusionAuth =
+  | { ok: true; account: string }
+  | { ok: false; status: 401 | 403; error: string };
+
+/**
+ * Decide, en el portal del cliente, para que cuenta se responde. La unica
+ * cuenta posible es la del token: `?account=` solo puede coincidir con ella, y
+ * ningun otro parametro (`tx`, el que venga) cambia esa decision.
+ */
+export function authorizeClientInclusion(
+  params: URLSearchParams,
+  authorized: string | null,
+): InclusionAuth {
+  if (!authorized) return { ok: false, status: 401, error: 'token de acceso invalido' };
+  const requested = params.get('account');
+  if (requested && requested !== authorized) {
+    return { ok: false, status: 403, error: 'el token no autoriza esa cuenta' };
+  }
+  return { ok: true, account: authorized };
+}
