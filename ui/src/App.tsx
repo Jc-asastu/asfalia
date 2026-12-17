@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getState, getBook, type ServerState } from './api';
+import { getState, getBook, getHistory, type ServerState } from './api';
 import { Certificate } from './Certificate';
 import { Treasury } from './Treasury';
 import { Portal } from './Portal';
@@ -95,6 +95,9 @@ function Shell() {
   const [view, setView] = useState<View>(consolePath ? 'treasury' : 'auditor');
   const [accounts, setAccounts] = useState<{ account: string; name: string }[]>([]);
   const [state, setState] = useState<ServerState | null>(null);
+  // Emisiones exitosas, la mas nueva primero: alimentan el selector de fecha del portal.
+  const [emissions, setEmissions] = useState<{ txId: string; attestedAt: string }[]>([]);
+  const lastAttestedAt = state?.ledger?.attestedAt;
   // Reloj: segundos epoch del server + tick local entre polls.
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [copied, setCopied] = useState(false);
@@ -126,6 +129,20 @@ function Shell() {
     const tk = setInterval(() => setNow(Math.floor(Date.now() / 1000) + offset.current), 1000);
     return () => { alive = false; clearInterval(p); clearInterval(tk); };
   }, []);
+
+  // Se relee al aparecer una emision nueva (cambia attestedAt on-chain).
+  useEffect(() => {
+    getHistory()
+      .then((h) =>
+        setEmissions(
+          h.entries
+            .filter((e) => e.ok && e.txId && e.attestedAt)
+            .map((e) => ({ txId: e.txId!, attestedAt: e.attestedAt! }))
+            .reverse(),
+        ),
+      )
+      .catch(() => {});
+  }, [lastAttestedAt]);
 
   // El servidor manda: en modo publico no hay consola, aunque se escriba
   // /console a mano en la barra de direcciones.
@@ -174,6 +191,7 @@ function Shell() {
         accounts={accounts}
         onChainRoot={state?.ledger?.liabilitiesRoot ?? null}
         tokenRequired={state?.mode === 'client'}
+        emissions={emissions}
       />
     ) : v === 'history' ? (
       <History state={state} now={now} />
