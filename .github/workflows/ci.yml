@@ -87,6 +87,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Tests de la UI
+        run: npm test
+
       - name: Build
         run: npm run build
 

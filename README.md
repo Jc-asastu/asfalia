@@ -113,7 +113,7 @@ npm run compile          # Compact -> ZK circuits + prover/verifier keys
 docker compose up -d     # local devnet: node + indexer + proof server
 export ASFALIA_OWNER_SECRET="$(openssl rand -hex 32)" # keep in a secret manager
 npm run setup            # deploy; the same secret authorizes every future attest
-npm test                 # 19-case circuit suite (simulator, no proof server)
+npm test                 # 25-case circuit suite (simulator, no proof server)
 npm run attest           # one-shot: real ZK proof -> verdict on-chain
 npm run dashboard        # build UI + serve API on http://localhost:3300
 ```

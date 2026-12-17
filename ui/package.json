@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.cjs && tsx --test src/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@types/react-dom": "^19.1.6",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^4.6.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.3",
     "vite": "^7.0.0",
     "vite-plugin-wasm": "^3.6.0"
