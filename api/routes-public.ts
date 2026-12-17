@@ -25,6 +25,7 @@ export type LogEntry = {
   validUntil: string | null;
   assetsCommitment: string | null;
   liabilitiesRoot: string | null;
+  coverageTier: number | null;
   durationSec: number | null;
   error: string | null;
 };
@@ -48,6 +49,7 @@ export type LedgerView = {
   validUntil: bigint;
   assetsCommitment: string;
   liabilitiesRoot: string;
+  coverageTier: number;
 } | null;
 
 /**

@@ -36,6 +36,9 @@ export ledger assetsCommitment: Bytes<32>;
 // Raiz Merkle de las cuentas de clientes (los pasivos). El total que el
 // circuito uso para el veredicto es la suma de EXACTAMENTE estas hojas.
 export ledger liabilitiesRoot: Bytes<32>;
+// Escalon de cobertura (100/105/110/120/150, 0 si no solvente). Una cota
+// publica del ratio activos/pasivos — el ratio exacto nunca sale.
+export ledger coverageTier: Uint<8>;
 
 // Autoridad y politica fijadas al desplegar. `ownerKey` es solamente el hash
 // de una clave que nunca se publica; la tolerancia y la vigencia ya no son
@@ -101,6 +104,19 @@ circuit ownerKeyFor(_secret: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "asfalia:owner:"), _secret]);
 }
 
+// Escalon de cobertura: el porcentaje mas alto de la tabla que los activos
+// cubren. Publica una COTA del ratio, nunca el ratio. 0 = no solvente.
+// a*100 >= l*k  <=>  a/l >= k%   (sin division: el circuito no la tiene barata)
+export circuit coverageTierOf(a: Uint<68>, l: Uint<68>): Uint<8> {
+  const a100 = a * 100;
+  return a100 >= l * 150 ? 150 as Uint<8>
+    : a100 >= l * 120 ? 120 as Uint<8>
+    : a100 >= l * 110 ? 110 as Uint<8>
+    : a100 >= l * 105 ? 105 as Uint<8>
+    : a100 >= l * 100 ? 100 as Uint<8>
+    : 0 as Uint<8>;
+}
+
 // --- Circuito principal -------------------------------------------------------
 
 // `now` lo declara el prover, pero el circuito lo valida contra el tiempo de
@@ -139,7 +155,9 @@ export circuit attest(_ownerSecret: Bytes<32>, now: Uint<64>): [] {
 
   attestedAt = claimed;
   validUntil = (claimed + certificateValidity) as Uint<64>;
-  verdict = disclose(totalAssets >= totalLiabilities);
+  const tierNow = coverageTierOf(totalAssets, totalLiabilities);
+  coverageTier = disclose(tierNow);
+  verdict = disclose(tierNow >= 100);
 }
 
 // El settlement: la contraparte acepta el certificado. Dos condiciones y

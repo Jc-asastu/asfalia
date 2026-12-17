@@ -93,12 +93,17 @@ flowchart LR
   The `settle` circuit — the counterparty accepting the certificate — asserts
   `verdict && blockTimeLt(validUntil)`. Past the window, the transaction fails at
   the assert. Rejection is consensus, not UI.
+- **Coverage tier, not ratio.** `attest` publishes the highest tier (150, 120, 110,
+  105 or 100 %; 0 if insolvent) that assets cover, found with division-free
+  comparisons `assets * 100 >= liabilities * k`. It is a lower bound on the ratio,
+  never the ratio itself, and the verdict is derived from it (`tier >= 100`), so the
+  two can never contradict each other.
 
 ### What is public, what is private
 
 | | |
 |---|---|
-| **Public (ledger)** | verdict (boolean) · attest timestamp · validity deadline · assets commitment · liabilities Merkle root |
+| **Public (ledger)** | verdict (boolean) · attest timestamp · validity deadline · assets commitment · liabilities Merkle root · coverage tier (≥100/105/110/120/150 %) |
 | **Private (witnesses)** | every balance, every account, every aggregate — they never touch the ledger, the logs, or the network |
 | **Per-client (portal)** | their own balance and a path of sibling *hashes* — never another client's balance |
 
@@ -113,7 +118,7 @@ npm run compile          # Compact -> ZK circuits + prover/verifier keys
 docker compose up -d     # local devnet: node + indexer + proof server
 export ASFALIA_OWNER_SECRET="$(openssl rand -hex 32)" # keep in a secret manager
 npm run setup            # deploy; the same secret authorizes every future attest
-npm test                 # 25-case circuit suite (simulator, no proof server)
+npm test                 # 34-case circuit suite (simulator, no proof server)
 npm run attest           # one-shot: real ZK proof -> verdict on-chain
 npm run dashboard        # build UI + serve API on http://localhost:3300
 ```
@@ -141,7 +146,7 @@ The dashboard opens with a **role picker** — the separation is the product
 
 ## Tests
 
-`npm test` runs a 25-case suite against the circuit simulator, covering the verdict
+`npm test` runs a 34-case suite against the circuit simulator, covering the verdict
 (including the exact-equality edge and the one-cent-over case), zero balance leakage
 into public state, circuit-root/server-root equality, real inclusion proofs, the
 hidden-account and lied-balance failure paths, commitment determinism and
