@@ -74,6 +74,8 @@ export type PublicDeps = {
   /** URL del indexer, para las consultas GraphQL crudas. */
   indexer: string;
   readLedger: () => Promise<LedgerView>;
+  /** El ledger tal como quedo tras la tx con ese HASH (via indexer). */
+  readLedgerAt: (txHash: string) => Promise<LedgerView>;
   readHistory: () => LogEntry[];
   heartbeatSec: number | null;
   nextBeatAt: () => number | null;
@@ -91,6 +93,23 @@ async function gql(indexer: string, query: string) {
     signal: AbortSignal.timeout(8000),
   });
   return (await r.json()) as any;
+}
+
+type ResolvedTx = { hash: string; block: { height: number; timestamp: number; hash: string } };
+
+/** identifier (lo que guarda el historial) -> hash + bloque reales, via el indexer. Cache en memoria. */
+async function resolveTx(indexer: string, identifier: string): Promise<ResolvedTx | null> {
+  const id = identifier.replace(/[^0-9a-fA-F]/g, '');
+  if (!id) return null;
+  if (!scanCache.has(id)) {
+    const r = await gql(
+      indexer,
+      `{ transactions(offset: {identifier: "${id}"}) { hash block { height hash timestamp } } }`,
+    );
+    const tx = r?.data?.transactions?.[0];
+    if (tx) scanCache.set(id, tx);
+  }
+  return (scanCache.get(id) as ResolvedTx | undefined) ?? null;
 }
 
 /**
@@ -139,16 +158,8 @@ export async function handlePublicApi(
     const rows: any[] = [];
     for (const e of d.readHistory().filter((x) => x.ok && x.txId).slice(-40)) {
       const id = e.txId!;
-      if (!scanCache.has(id)) {
-        const r = await gql(
-          d.indexer,
-          `{ transactions(offset: {identifier: "${id.replace(/[^0-9a-fA-F]/g, '')}"}) { hash block { height hash timestamp } } }`,
-        );
-        const tx = r?.data?.transactions?.[0];
-        if (tx) scanCache.set(id, tx);
-      }
-      const tx = scanCache.get(id);
-      if (tx) rows.push({ identifier: id, verdict: e.verdict, trigger: e.trigger, ...(tx as object) });
+      const tx = await resolveTx(d.indexer, id);
+      if (tx) rows.push({ identifier: id, verdict: e.verdict, trigger: e.trigger, ...tx });
     }
     rows.reverse(); // mas nuevas primero
     json(res, 200, { head, contractAddress: d.contractAddress, rows });
@@ -169,6 +180,27 @@ export async function handlePublicApi(
           transaction { hash block { height timestamp hash } }
         } }`;
     json(res, 200, await gql(d.indexer, query));
+    return true;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/root') {
+    // La raiz de pasivos que quedo en cadena en UNA emision: `?tx=<identifier>`.
+    // Sale del historial de la cadena (indexer): identifier -> hash -> estado
+    // del contrato tras esa tx. NUNCA del attest-log.json: ese lo escribe la
+    // entidad auditada, y el cliente no le pregunta a la auditada cual fue su raiz.
+    const tx = (url.searchParams.get('tx') ?? '').replace(/[^0-9a-fA-F]/g, '');
+    if (!tx) { json(res, 400, { error: 'falta tx' }); return true; }
+    const resolved = await resolveTx(d.indexer, tx);
+    if (!resolved) { json(res, 404, { error: 'tx desconocida para el indexer' }); return true; }
+    const l = await d.readLedgerAt(resolved.hash);
+    if (!l) { json(res, 404, { error: 'esa tx no es una accion de este contrato' }); return true; }
+    json(res, 200, {
+      tx,
+      txHash: resolved.hash,
+      block: { height: resolved.block.height, timestamp: resolved.block.timestamp },
+      liabilitiesRoot: l.liabilitiesRoot,
+      coverageTier: l.coverageTier,
+    });
     return true;
   }
 

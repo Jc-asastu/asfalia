@@ -22,6 +22,9 @@ import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-p
 // Solo la config pura: `src/network.ts` tambien maneja seeds y lee
 // `.midnight-state.json`, que es justamente lo que aca no puede existir.
 import { resolveNetworkConfig, type NetworkConfig, type NetworkId } from './network-config';
+import { toPublicLedger, readLedgerAtTx, type PublicLedger } from './ledger-at';
+
+export type { PublicLedger };
 
 // @ts-expect-error el provider del indexer usa WebSocket para las suscripciones
 globalThis.WebSocket = WebSocket;
@@ -31,21 +34,13 @@ const CONTRACT_JS = path.resolve(
   __dirname, '..', 'contracts', 'managed', 'asfalia', 'contract', 'index.js',
 );
 
-/** El estado publico completo. Cinco campos: ninguno es un saldo. */
-export type PublicLedger = {
-  verdict: boolean;
-  attestedAt: bigint;
-  validUntil: bigint;
-  assetsCommitment: string;
-  liabilitiesRoot: string;
-  coverageTier: number;
-};
-
 export type PublicView = {
   network: NetworkId;
   config: NetworkConfig;
   contractAddress: string;
   readLedger: () => Promise<PublicLedger | null>;
+  /** El ledger tal como quedo tras la tx `txHash` (por hash, no identifier). */
+  readLedgerAt: (txHash: string) => Promise<PublicLedger | null>;
 };
 
 /**
@@ -76,16 +71,11 @@ export async function connectPublicView(
   async function readLedger(): Promise<PublicLedger | null> {
     const contractState = await publicDataProvider.queryContractState(contractAddress);
     if (!contractState) return null;
-    const l = Asfalia.ledger(contractState.data);
-    return {
-      verdict: l.verdict as boolean,
-      attestedAt: l.attestedAt as bigint,
-      validUntil: l.validUntil as bigint,
-      assetsCommitment: Buffer.from(l.assetsCommitment).toString('hex'),
-      liabilitiesRoot: Buffer.from(l.liabilitiesRoot).toString('hex'),
-      coverageTier: Number(l.coverageTier),
-    };
+    return toPublicLedger(Asfalia.ledger(contractState.data));
   }
 
-  return { network, config, contractAddress, readLedger };
+  const readLedgerAt = (txHash: string) =>
+    readLedgerAtTx(config.indexer, contractAddress, txHash, Asfalia.ledger);
+
+  return { network, config, contractAddress, readLedger, readLedgerAt };
 }

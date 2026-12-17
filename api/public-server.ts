@@ -69,6 +69,7 @@ http.createServer(async (req, res) => {
         entityName: process.env.ASFALIA_ENTITY_NAME ?? 'Entidad',
         indexer: view.config.indexer,
         readLedger: view.readLedger,
+        readLedgerAt: view.readLedgerAt,
         readHistory,
         heartbeatSec: null,
         nextBeatAt: () => null,

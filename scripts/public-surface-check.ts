@@ -18,6 +18,7 @@ const ENTRY = path.join(ROOT, "api", "public-server.ts");
 /** Modulos del proyecto que jamas pueden quedar del lado publico. */
 const FORBIDDEN_LOCAL = [
   "src/entity-data",     // los libros
+  "src/snapshots",       // cuentas congeladas por emision (privado)
   "src/wallet",          // la seed
   "src/contract",        // conexion que firma y prueba
   "src/contract-policy", // la clave de autoridad

@@ -1,4 +1,4 @@
-import { loadClientTokenRegistry, clientAccountFromRequest } from '../api/access';
+import { loadClientTokenRegistry, clientAccountFromRequest, authorizeClientInclusion } from '../api/access';
 import { accountIdHex, loadUsers, toClientAccount } from '../src/entity-data';
 
 let failures = 0;
@@ -35,6 +35,16 @@ for (const invalid of ['[]', '{bad', JSON.stringify({ short: 'AX-1' })]) {
   }
   expect(rejected, `invalid token configuration is rejected: ${invalid}`);
 }
+
+// El parametro `tx` (verificacion por fecha) no puede saltear el chequeo por cuenta.
+const authz = (qs: string, who: string | null) =>
+  authorizeClientInclusion(new URLSearchParams(qs), who);
+const denied = authz('account=AX-2026-0002&tx=abcd', 'AX-2026-0001');
+expect(!denied.ok && denied.status === 403, 'a token for account A asking account B with ?tx= still gets 403');
+const own = authz('tx=abcd', 'AX-2026-0001');
+expect(own.ok && own.account === 'AX-2026-0001', 'with ?tx= and no account the answer is still the token account');
+const anon = authz('account=AX-2026-0001&tx=abcd', null);
+expect(!anon.ok && anon.status === 401, 'no token is rejected even with ?tx=');
 
 const users = loadUsers();
 expect(users.length === 16, 'demo book keeps exactly 16 client accounts');

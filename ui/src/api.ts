@@ -148,17 +148,39 @@ export const importCsv = (kind: 'assets' | 'clients', csv: string) =>
     body: JSON.stringify({ kind, csv }),
   }).then((r) => r.json());
 
+/** `tx`: la emision elegida (identifier). Sin `tx`, los libros de hoy. */
 export const getInclusion = async (
   account: string,
   accessToken?: string,
+  tx?: string,
 ): Promise<InclusionResponse> => {
   const headers: Record<string, string> = {};
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
-  const r = await fetch(`/api/inclusion?account=${encodeURIComponent(account)}`, { headers });
+  const q = `account=${encodeURIComponent(account)}${tx ? `&tx=${encodeURIComponent(tx)}` : ''}`;
+  const r = await fetch(`/api/inclusion?${q}`, { headers });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof body?.error === 'string' ? body.error : `HTTP ${r.status}`);
   return body as InclusionResponse;
 };
+
+/**
+ * La raiz de pasivos que quedo en cadena en UNA emision, segun el indexer
+ * (no segun el log de la entidad). txHash + bloque dejan al cliente
+ * contrastarla en un explorador.
+ */
+export type RootAt = {
+  tx: string;
+  txHash: string;
+  block: { height: number; timestamp: number };
+  liabilitiesRoot: string | null;
+  coverageTier: number | null;
+};
+
+export async function getRootAt(tx: string): Promise<RootAt> {
+  const r = await fetch(`/api/root?tx=${encodeURIComponent(tx)}`);
+  if (!r.ok) throw new Error(`root ${r.status}`);
+  return r.json();
+}
 
 /** Centavos -> "1.824.500.000,00" (es-AR). */
 export const fmtCents = (cents: string) => {

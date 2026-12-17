@@ -18,6 +18,7 @@
     "dashboard:public": "npm run ui:build && npm run public",
     "check:public": "npx tsx scripts/public-surface-check.ts",
     "check:access": "npx tsx scripts/access-check.ts",
+    "check:snapshots": "tsx scripts/snapshots-check.ts",
     "ui:build": "npm --prefix ui run build",
     "dashboard": "npm run ui:build && npm run api",
     "check-balance": "npx tsx src/check-balance.ts",

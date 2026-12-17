@@ -46,6 +46,10 @@ jobs:
       - name: Tokens de acceso
         run: npm run check:access
 
+      # Los snapshots por emision: escriben, leen y no se escapan del directorio.
+      - name: Snapshots
+        run: npm run check:snapshots
+
   ui:
     name: UI (typecheck + build)
     runs-on: ubuntu-latest

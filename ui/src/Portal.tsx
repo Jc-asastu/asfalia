@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { getInclusion, type InclusionResponse } from './api';
+import { getInclusion, getRootAt, type InclusionResponse, type RootAt } from './api';
 import { verifyInclusionLocally, type LocalInclusionVerdict } from './verify-inclusion';
-import { useI18n } from './i18n';
+import { useI18n, dateLocale } from './i18n';
 
 /** Portal del cliente: la tercera pata del sistema.
  *
@@ -19,12 +19,23 @@ export function Portal({
   accounts,
   onChainRoot,
   tokenRequired,
+  emissions,
 }: {
   accounts: { account: string; name: string }[];
   onChainRoot: string | null;
   tokenRequired: boolean;
+  /** Emisiones exitosas del historial, la mas nueva primero. */
+  emissions: { txId: string; attestedAt: string }[];
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  // Fecha de verificacion: por defecto la ultima emision.
+  const [picked, setPicked] = useState('');
+  const tx = picked || emissions[0]?.txId || '';
+  const [rootAt, setRootAt] = useState<RootAt | null>(null);
+  const [recordId, setRecordId] = useState<{ short: string; full: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const fmtDate = (epochSec: number) =>
+    new Date(epochSec * 1000).toLocaleString(dateLocale(lang), { hour12: false });
   const [account, setAccount] = useState('');
   const [amount, setAmount] = useState('');
   const [token, setToken] = useState('');
@@ -44,6 +55,8 @@ export function Portal({
   const run = async () => {
     setProof(null);
     setVerdict(null);
+    setRootAt(null);
+    setRecordId(null);
     setError(null);
     const cents = toCents(amount);
     if (!account || cents === null) {
@@ -52,9 +65,19 @@ export function Portal({
     }
     setBusy(true);
     try {
-      const p = await getInclusion(account, token.trim() || undefined);
+      // Con una emision elegida: el camino sale del snapshot de ESA emision y
+      // la raiz con la que se compara es la que la cadena guardo en ESA fecha.
+      // Sin emisiones (sitio sin historial): el comportamiento de siempre.
+      const [p, root] = tx
+        ? await Promise.all([getInclusion(account, token.trim() || undefined, tx), getRootAt(tx)])
+        : [await getInclusion(account, token.trim() || undefined), null];
       setProof(p);
-      setVerdict(await verifyInclusionLocally(p, cents, onChainRoot));
+      setRootAt(root);
+      const v = await verifyInclusionLocally(p, cents, root ? root.liabilitiesRoot : onChainRoot);
+      setVerdict(v);
+      if (root && v.leafHex) {
+        setRecordId({ short: `${tx.slice(0, 12)}·${v.leafHex.slice(0, 12)}`, full: `${tx}·${v.leafHex}` });
+      }
     } catch (e: any) {
       setError(e?.message ?? String(e));
     } finally {
@@ -93,6 +116,20 @@ export function Portal({
           />
         )}
 
+        {emissions.length > 0 && (
+          <>
+            <label className="portal-label" htmlFor="emission">{t.portal_date}</label>
+            <select id="emission" value={tx} onChange={(e) => setPicked(e.target.value)}>
+              {emissions.map((e, i) => (
+                <option key={e.txId} value={e.txId}>
+                  {fmtDate(Number(e.attestedAt))}{i === 0 ? ` (${t.portal_date_latest})` : ''}
+                </option>
+              ))}
+            </select>
+            <p className="portal-hint">{t.portal_date_hint}</p>
+          </>
+        )}
+
         <label className="portal-label" htmlFor="amount">{t.own_balance_input}</label>
         <input
           id="amount"
@@ -128,12 +165,40 @@ export function Portal({
             </div>
             <dl className="portal-detail">
               <div><dt>{t.account}</dt><dd>{proof.account}</dd></div>
+              {recordId && rootAt && (
+                <>
+                  <div>
+                    <dt>{t.record_id}</dt>
+                    <dd>
+                      <code title={recordId.full}>{recordId.short}</code>{' '}
+                      <button
+                        type="button"
+                        className="portal-copy"
+                        aria-label={t.copy_record}
+                        title={t.copy_record}
+                        onClick={() =>
+                          navigator.clipboard.writeText(recordId.full).then(() => {
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1800);
+                          })
+                        }
+                      >
+                        {copied ? t.copied : '⧉'}
+                      </button>
+                    </dd>
+                  </div>
+                  <div><dt>{t.emission_date}</dt><dd>{fmtDate(rootAt.block.timestamp / 1000)}</dd></div>
+                  <div><dt>{t.block_height}</dt><dd>{rootAt.block.height}</dd></div>
+                  <div><dt>{t.tx_hash}</dt><dd className="portal-hash">{rootAt.txHash}</dd></div>
+                </>
+              )}
               <div><dt>{t.leaf}</dt><dd>{verdict.leafHex.slice(0, 34)}…</dd></div>
               <div><dt>{t.path}</dt><dd>{t.siblings(proof.path.length)}</dd></div>
               <div><dt>{t.reconstructed_root}</dt><dd>{verdict.rootHex.slice(0, 34)}…</dd></div>
             </dl>
             <p className="portal-note">{t.portal_note}</p>
             <p className="portal-note">{t.verify_local_note}</p>
+            {rootAt && <p className="portal-note">{t.root_source_note}</p>}
           </div>
         )}
       </section>

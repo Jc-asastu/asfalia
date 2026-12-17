@@ -28,7 +28,8 @@ import {
 } from '../src/entity-data';
 import { PRIVATE_STATE_ID } from '../src/contract';
 import { inclusionProof } from '../src/merkle';
-import { loadClientTokenRegistry, clientAccountFromRequest } from './access';
+import { saveSnapshot, loadSnapshot } from '../src/snapshots';
+import { loadClientTokenRegistry, clientAccountFromRequest, authorizeClientInclusion } from './access';
 import { ensureCounterparty, settlementPayment, PAYMENT_UNITS, TNIGHT } from '../src/payment';
 import { handlePublicApi, type LogEntry, type Job } from './routes-public';
 import { json, readBody, serveStatic } from './http-util';
@@ -45,6 +46,10 @@ const CLIENT_TOKENS = loadClientTokenRegistry();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIST = path.resolve(__dirname, '..', 'ui', 'dist');
 const LOG_FILE = process.env.ASFALIA_LOG ?? path.resolve(__dirname, '..', 'data', 'attest-log.json');
+// Cuentas congeladas de cada emision (privado, al lado de los libros). Sirven
+// para responder "mi saldo estaba en la emision del dia X" sin depender de
+// que los libros de hoy sigan siendo los de ese dia.
+const SNAPSHOT_DIR = process.env.ASFALIA_SNAPSHOTS ?? path.resolve(path.dirname(LOG_FILE), 'snapshots');
 
 // Heartbeat: emision automatica de certificados, renovacion solapada.
 // 0 = apagado. En produccion: 86400 (diario). En demo: 180.
@@ -96,9 +101,14 @@ async function runJob(kind: 'attest' | 'settle') {
   job.paymentTxId = null;
   job.paymentTnight = null;
   job.error = null;
+  // Foto de las cuentas ANTES de probar: es la que el circuito lee (el estado
+  // privado se sincroniza desde `users` en cada edicion). Copia profunda
+  // porque PUT /api/book muta `users` en el lugar, tambien durante la prueba.
+  const frozenUsers = kind === 'attest' ? structuredClone(users) : null;
   try {
     const { txId } = kind === 'attest' ? await conn.attest() : await conn.settle();
     job.txId = txId;
+    if (frozenUsers) saveSnapshot(SNAPSHOT_DIR, txId, frozenUsers);
     job.phase = kind === 'attest' ? 'verified' : 'settled';
     if (kind === 'settle') {
       // El certificado fue aceptado: la contraparte paga. Transferencia
@@ -178,6 +188,10 @@ function startHeartbeat() {
 //
 // En el listener del cliente exige un token que autoriza UNA cuenta. En la
 // consola (loopback) no: ahi ya estas adentro de la maquina de la entidad.
+//
+// Con `?tx=<txId>` la prueba sale de las cuentas congeladas en esa emision
+// (snapshot), no de los libros de hoy: asi el cliente verifica contra la raiz
+// que quedo en cadena EN ESA fecha. Sin `tx`, los libros actuales.
 
 async function handleInclusion(
   req: http.IncomingMessage,
@@ -187,26 +201,36 @@ async function handleInclusion(
 ): Promise<boolean> {
   if (req.method !== 'GET' || url.pathname !== '/api/inclusion') return false;
 
-  const requested = url.searchParams.get('account');
-  const authorized = clientAccountFromRequest(req, CLIENT_TOKENS);
-  const account = scope === 'console' ? requested : authorized;
-
-  if (scope === 'client' && !authorized) {
-    res.setHeader('www-authenticate', 'Bearer');
-    json(res, 401, { error: 'token de acceso invalido' });
-    return true;
-  }
-  if (scope === 'client' && requested && requested !== authorized) {
-    json(res, 403, { error: 'el token no autoriza esa cuenta' });
-    return true;
+  let account = url.searchParams.get('account');
+  if (scope === 'client') {
+    const auth = authorizeClientInclusion(url.searchParams, clientAccountFromRequest(req, CLIENT_TOKENS));
+    if (!auth.ok) {
+      if (auth.status === 401) res.setHeader('www-authenticate', 'Bearer');
+      json(res, auth.status, { error: auth.error });
+      return true;
+    }
+    account = auth.account;
   }
   if (!account) { json(res, 400, { error: 'falta la cuenta' }); return true; }
 
-  const idx = users.findIndex((u) => u.account === account);
+  const tx = url.searchParams.get('tx');
+  let accounts = users;
+  if (tx) {
+    try {
+      const snap = loadSnapshot(SNAPSHOT_DIR, tx);
+      if (!snap) { json(res, 404, { error: 'no hay snapshot de esa emision' }); return true; }
+      accounts = snap;
+    } catch {
+      json(res, 400, { error: 'txId invalido' });
+      return true;
+    }
+  }
+
+  const idx = accounts.findIndex((u) => u.account === account);
   if (idx < 0) { json(res, 404, { error: 'cuenta desconocida' }); return true; }
 
-  const proof = await inclusionProof(users.map(toClientAccount), idx, users[idx].account);
-  json(res, 200, { account: proof.account, saltHex: users[idx].saltHex, path: proof.path });
+  const proof = await inclusionProof(accounts.map(toClientAccount), idx, accounts[idx].account);
+  json(res, 200, { account: proof.account, saltHex: accounts[idx].saltHex, path: proof.path, tx });
   return true;
 }
 
@@ -393,6 +417,7 @@ function listener(scope: 'console' | 'client') {
           entityName: book.entity,
           indexer: conn.networkConfig.indexer,
           readLedger: conn.readLedger,
+          readLedgerAt: conn.readLedgerAt,
           readHistory: () => history,
           heartbeatSec: HEARTBEAT_SEC || null,
           nextBeatAt: () => nextBeatAt,

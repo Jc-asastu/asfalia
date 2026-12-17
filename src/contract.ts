@@ -19,6 +19,7 @@ import { createWallet, persistWalletState, type WalletContext } from './wallet';
 import { witnesses } from './witnesses';
 import { loadEntityBook, loadUsers, toPrivateState } from './entity-data';
 import { loadOwnerSecret } from './contract-policy';
+import { toPublicLedger, readLedgerAtTx } from './ledger-at';
 
 // @ts-expect-error Required for wallet sync
 globalThis.WebSocket = WebSocket;
@@ -108,16 +109,13 @@ export async function connectAsfalia(onProgress: (msg: string) => void = () => {
   async function readLedger() {
     const contractState = await providers.publicDataProvider.queryContractState(deployment!.address);
     if (!contractState) return null;
-    const l = Asfalia.ledger(contractState.data);
-    return {
-      verdict: l.verdict as boolean,
-      attestedAt: l.attestedAt as bigint,
-      validUntil: l.validUntil as bigint,
-      assetsCommitment: Buffer.from(l.assetsCommitment).toString('hex') as string,
-      liabilitiesRoot: Buffer.from(l.liabilitiesRoot).toString('hex') as string,
-      coverageTier: Number(l.coverageTier),
-    };
+    return toPublicLedger(Asfalia.ledger(contractState.data));
   }
+
+  /** El ledger tal como quedo tras la tx `txHash` (por hash, no identifier).
+   *  Mismo decodificador que la vista publica: src/ledger-at.ts. */
+  const readLedgerAt = (txHash: string) =>
+    readLedgerAtTx(networkConfig.indexer, deployment!.address, txHash, Asfalia.ledger);
 
   /** Ejecuta el attest: prueba ZK real contra el proof server.
    *  El tiempo de bloque va en SEGUNDOS epoch (verificado en el log del nodo:
@@ -151,6 +149,6 @@ export async function connectAsfalia(onProgress: (msg: string) => void = () => {
 
   return {
     network, networkConfig, deployment, walletCtx, providers, deployed, Asfalia,
-    entitySeed, entityAddress, readLedger, attest, settle, close,
+    entitySeed, entityAddress, readLedger, readLedgerAt, attest, settle, close,
   };
 }

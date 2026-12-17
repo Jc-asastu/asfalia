@@ -65,5 +65,8 @@ reference/
 # log de emisiones (estado de runtime, cada fila apunta a su tx)
 data/attest-log.json
 
+# cuentas congeladas de cada emision (privado: al lado de los libros)
+data/snapshots/
+
 # estado de la wallet de contraparte (demo)
 .cp-state/

@@ -12,9 +12,11 @@ import {
   sampleContractAddress,
   createConstructorContext,
   CostModel,
+  ContractState,
 } from "@midnight-ntwrk/compact-runtime";
 import { Contract, ledger } from "../contracts/managed/asfalia/contract/index.js";
 import { witnesses, type ClientAccount, type AsfaliaPrivateState } from "../src/witnesses.js";
+import { decodeLedgerState } from "../src/ledger-at.js";
 import { buildTree, inclusionProof, verifyInclusion, merkleRoot } from "../src/merkle.js";
 
 const NONCE = new Uint8Array(32).fill(7);
@@ -104,6 +106,20 @@ console.log("\n  Circuito attest — veredicto\n");
 
 const solvente = attest(ASSETS, SOLVENT_CLIENTS);
 expect("activos > pasivos produce SOLVENTE", solvente.ledger.verdict, true);
+
+{
+  // Lo que devuelve el indexer para una accion pasada es un ContractState
+  // serializado en hex. Lo reproducimos con el estado del simulador y exigimos
+  // que el decodificador de produccion (readLedgerAt) lea los MISMOS valores.
+  const cs = new ContractState();
+  cs.data = solvente.ctx.currentQueryContext.state;
+  const d = decodeLedgerState(Buffer.from(cs.serialize()).toString("hex"), ledger);
+  expect(
+    "decodeLedgerState (estado del indexer) lee la misma raiz y escalon que el ledger",
+    `${d.liabilitiesRoot}:${d.coverageTier}`,
+    `${hex(solvente.ledger.liabilitiesRoot)}:${Number(solvente.ledger.coverageTier)}`,
+  );
+}
 
 const insolvente = attest(ASSETS, INSOLVENT_CLIENTS);
 expect("pasivos > activos produce NO SOLVENTE", insolvente.ledger.verdict, false);

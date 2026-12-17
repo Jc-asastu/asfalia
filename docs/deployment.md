@@ -116,6 +116,22 @@ same trust boundary as their home banking). Two deployment shapes:
   any independent tool — even a one-file script. Nothing to host, nothing to
   log into; the proof is self-contained.
 
+**Verification by date** (like an exchange's "Wallet > Audit"). The client
+picks a past emission and checks that their balance was in *that* emission's
+liabilities root, not just today's. The root of each emission is read from the
+chain's history through the indexer (`GET /api/root?tx=…`), never from
+`attest-log.json`, which the audited party writes. The path comes from a
+private snapshot of the accounts frozen at each attestation, saved in
+`data/snapshots/` (override with `ASFALIA_SNAPSHOTS`). Treat that folder like
+the books: it is private (it holds balances) and must be backed up with them;
+without a snapshot, that emission answers `no hay snapshot de esa emision`.
+Emissions made before this feature have no snapshot.
+
+*Known ceiling:* the client portal is served by the entity, so `/api/root`
+reaches the client through the entity. The UI therefore shows the transaction
+hash and block of the emission: the client can cross-check them against the
+auditor's public site or an explorer without trusting the portal.
+
 ## Trust summary
 
 | Component | Runs where | Login | Sees balances |
