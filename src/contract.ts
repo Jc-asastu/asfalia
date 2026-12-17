@@ -115,6 +115,7 @@ export async function connectAsfalia(onProgress: (msg: string) => void = () => {
       validUntil: l.validUntil as bigint,
       assetsCommitment: Buffer.from(l.assetsCommitment).toString('hex') as string,
       liabilitiesRoot: Buffer.from(l.liabilitiesRoot).toString('hex') as string,
+      coverageTier: Number(l.coverageTier),
     };
   }
 

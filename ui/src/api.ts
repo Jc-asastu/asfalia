@@ -6,6 +6,7 @@ export type LedgerState = {
   validUntil: string; // epoch segundos — la cadena rechaza settlement despues de esto
   assetsCommitment: string;
   liabilitiesRoot: string; // raiz Merkle de las cuentas de clientes
+  coverageTier: number; // escalon de cobertura (0/100/105/110/120/150): cota del ratio, nunca el ratio
 } | null;
 
 export type AttestJob = {
@@ -58,6 +59,7 @@ export type LogEntry = {
   validUntil: string | null;
   assetsCommitment: string | null;
   liabilitiesRoot: string | null;
+  coverageTier: number | null; // null en entradas anteriores al escalon
   durationSec: number | null;
   error: string | null;
 };

@@ -38,6 +38,7 @@ export type PublicLedger = {
   validUntil: bigint;
   assetsCommitment: string;
   liabilitiesRoot: string;
+  coverageTier: number;
 };
 
 export type PublicView = {
@@ -82,6 +83,7 @@ export async function connectPublicView(
       validUntil: l.validUntil as bigint,
       assetsCommitment: Buffer.from(l.assetsCommitment).toString('hex'),
       liabilitiesRoot: Buffer.from(l.liabilitiesRoot).toString('hex'),
+      coverageTier: Number(l.coverageTier),
     };
   }
 

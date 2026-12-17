@@ -142,6 +142,7 @@ async function runJob(kind: 'attest' | 'settle') {
         validUntil: ledger ? String(ledger.validUntil) : null,
         assetsCommitment: ledger?.assetsCommitment ?? null,
         liabilitiesRoot: ledger?.liabilitiesRoot ?? null,
+        coverageTier: job.error ? null : (ledger?.coverageTier ?? null),
         durationSec: job.durationSec,
         error: job.error,
       });
