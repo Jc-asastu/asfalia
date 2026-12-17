@@ -118,7 +118,7 @@ npm run compile          # Compact -> ZK circuits + prover/verifier keys
 docker compose up -d     # local devnet: node + indexer + proof server
 export ASFALIA_OWNER_SECRET="$(openssl rand -hex 32)" # keep in a secret manager
 npm run setup            # deploy; the same secret authorizes every future attest
-npm test                 # 34-case circuit suite (simulator, no proof server)
+npm test                 # 35-case circuit suite (simulator, no proof server)
 npm run attest           # one-shot: real ZK proof -> verdict on-chain
 npm run dashboard        # build UI + serve API on http://localhost:3300
 ```
@@ -146,7 +146,7 @@ The dashboard opens with a **role picker** — the separation is the product
 
 ## Tests
 
-`npm test` runs a 34-case suite against the circuit simulator, covering the verdict
+`npm test` runs a 35-case suite against the circuit simulator, covering the verdict
 (including the exact-equality edge and the one-cent-over case), zero balance leakage
 into public state, circuit-root/server-root equality, real inclusion proofs, the
 hidden-account and lied-balance failure paths, commitment determinism and

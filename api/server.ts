@@ -417,6 +417,7 @@ function listener(scope: 'console' | 'client') {
           entityName: book.entity,
           indexer: conn.networkConfig.indexer,
           readLedger: conn.readLedger,
+          readLedgerAt: conn.readLedgerAt,
           readHistory: () => history,
           heartbeatSec: HEARTBEAT_SEC || null,
           nextBeatAt: () => nextBeatAt,
