@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { postSettle, type ServerState } from './api';
 import { useI18n, phaseText, dateLocale } from './i18n';
+import { CopyButton } from './CopyButton';
 
 type Freshness = 'none' | 'valid' | 'grace' | 'expired';
 
 /** La vista del auditor: un acta. Veredicto, vigencia, commitments. Nada mas existe. */
-export function Certificate({ state, now }: { state: ServerState | null; now: number }) {
+export function Certificate({
+  state,
+  now,
+  latestTxId,
+}: {
+  state: ServerState | null;
+  now: number;
+  latestTxId: string | null;
+}) {
   const { t, lang } = useI18n();
   const [thump, setThump] = useState(false);
   const lastAttest = useRef<string | null>(null);
@@ -50,11 +59,62 @@ export function Certificate({ state, now }: { state: ServerState | null; now: nu
 
   const job = state?.attest;
 
+  const fmtDate = (epoch: number) =>
+    new Date(epoch * 1000).toLocaleString(dateLocale(lang), { hour12: false });
+  // Hex largo: el comienzo y el final alcanzan para reconocerlo; el boton copia entero.
+  const short = (v: string) => (v.length > 22 ? `${v.slice(0, 12)}…${v.slice(-8)}` : v);
+
+  // El analogo de "descargar todas las direcciones": solo lo PUBLICO — el estado
+  // del contrato tal como esta en la cadena, para contrastarlo en otro lado.
+  const download = () => {
+    if (!state?.ledger) return;
+    const doc = {
+      network: state.network,
+      contractAddress: state.contractAddress,
+      entity: state.entity,
+      ledger: state.ledger,
+      txId: job?.txId ?? latestTxId,
+    };
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `asfalia-certificate-${state.ledger.attestedAt}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const meta: [string, string, string | null][] = [
+    [t.meta_emitted, hasAttest ? fmtDate(attestedAt) : '—', null],
+    [t.meta_expires, hasAttest ? fmtDate(validUntil) : '—', null],
+    [t.meta_mechanism, 'ZK · Compact · Midnight', null],
+    [t.meta_merkle, ledger ? short(ledger.liabilitiesRoot) : '—', ledger?.liabilitiesRoot ?? null],
+    [t.assets_commitment, ledger ? short(ledger.assetsCommitment) : '—', ledger?.assetsCommitment ?? null],
+    [t.contract, state ? short(state.contractAddress) : '—', state?.contractAddress ?? null],
+  ];
+
   return (
     <>
       <article className="certificate" aria-live="polite">
         <span className="corner tl" /><span className="corner tr" />
         <span className="corner bl" /><span className="corner br" />
+
+        <dl className="report-meta">
+          {meta.map(([label, shown, full]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd title={full ?? undefined}>
+                {shown} {full && <CopyButton text={full} label={t.copy_value} />}
+              </dd>
+            </div>
+          ))}
+          <div className="report-meta-dl">
+            <button className="reveal-btn" disabled={!ledger} onClick={download}>
+              ⤓ {t.meta_download}
+            </button>
+          </div>
+        </dl>
 
         <div className="cert-head">
           <div>
