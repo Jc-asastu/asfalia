@@ -78,6 +78,10 @@ export function Landing({
           )}
         </div>
 
+        <button className="attest-btn hero-cta" onClick={onEnter}>
+          {t.view_report} →
+        </button>
+
         <p className="hero-sub">{t.landing_sub}</p>
 
         <div className="live-strip" aria-live="polite">
@@ -96,9 +100,6 @@ export function Landing({
           )}
         </div>
 
-        <button className="attest-btn hero-cta" onClick={onEnter}>
-          {t.view_report} →
-        </button>
       </section>
 
       <HowToVerify />

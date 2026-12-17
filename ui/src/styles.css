@@ -957,7 +957,8 @@ button { font: inherit; cursor: pointer; }
   line-height: 1.35; color: var(--white);
 }
 .hero-verdict {
-  margin: 26px auto 0; display: inline-flex; flex-direction: column; align-items: center;
+  margin: 26px auto 0; display: flex; width: fit-content; max-width: 100%;
+  flex-direction: column; align-items: center; text-align: center;
   gap: 8px; padding: 18px 34px;
   border: 1px solid var(--gold-dim); background: var(--surface-glass2);
 }
@@ -978,13 +979,15 @@ button { font: inherit; cursor: pointer; }
 .how-title {
   font-family: var(--font-display); font-size: 24px; font-weight: 600;
   color: var(--gold); text-align: center; letter-spacing: 0.08em;
+  width: fit-content; margin: 0 auto; padding: 2px 14px; background: var(--surface-glass2);
 }
+.hero-cta { display: block; margin: 24px auto 0; }
 .how-steps {
-  list-style: none; margin-top: 24px;
+  list-style: none; margin-top: 24px; padding: 0;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
 }
 .how-steps li, .how-explain article {
-  background: var(--surface-glass); border: 1px solid var(--black-lighter);
+  background: var(--black-light); border: 1px solid var(--black-lighter);
   padding: 18px; font-size: 13px; line-height: 1.6;
 }
 .how-n {
@@ -1008,8 +1011,14 @@ button { font: inherit; cursor: pointer; }
 }
 .report-meta dt { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--white-dim); }
 .report-meta dd { margin-top: 3px; color: var(--white); overflow-wrap: anywhere; }
-.report-meta-dl { display: flex; align-items: flex-end; }
+.report-meta-dl { grid-column: 1 / -1; }
 :root[data-theme='light'] .report-meta dt,
 :root[data-theme='light'] .how-steps p,
 :root[data-theme='light'] .how-explain p,
 :root[data-theme='light'] .tier-label { font-weight: 600; }
+/* Pantalla angosta: el acta gana ancho y cada clausula apila etiqueta y valor */
+@media (max-width: 560px) {
+  .certificate { padding: 28px 20px 24px; }
+  .clause { flex-direction: column; gap: 2px; }
+  .clause dd { text-align: left; }
+}
