@@ -949,3 +949,76 @@ button { font: inherit; cursor: pointer; }
   padding: 1px 6px; cursor: pointer; vertical-align: 1px;
 }
 .copy-btn:hover { border-color: var(--gold); box-shadow: 0 0 8px var(--gold-glow); }
+
+/* ── Hero: la promesa + escalon + vencimiento ─────────────────────────── */
+.hero-promise {
+  margin: 18px auto 0; max-width: 40ch;
+  font-family: var(--font-display); font-size: clamp(20px, 3vw, 28px);
+  line-height: 1.35; color: var(--white);
+}
+.hero-verdict {
+  margin: 26px auto 0; display: flex; width: fit-content; max-width: 100%;
+  flex-direction: column; align-items: center; text-align: center;
+  gap: 8px; padding: 18px 34px;
+  border: 1px solid var(--gold-dim); background: var(--surface-glass2);
+}
+.tier-badge {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(40px, 7vw, 64px); line-height: 1; letter-spacing: 0.04em;
+  color: var(--gold); text-shadow: 0 0 30px var(--gold-glow-strong);
+}
+.tier-badge.bad { color: var(--red); text-shadow: none; text-transform: uppercase; font-size: clamp(28px, 5vw, 44px); }
+.tier-badge.none { color: var(--white-dim); text-shadow: none; font-size: clamp(20px, 3vw, 26px); }
+.tier-label { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--white-dim); }
+.hero-expiry { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; }
+.hero-expiry.valid { color: var(--green); }
+.hero-expiry.expired { color: var(--red); text-transform: uppercase; }
+
+/* ── Como verificar: 4 pasos + 3 conceptos ─────────────────────────────── */
+.how { max-width: 980px; margin: 56px auto 0; padding: 0 30px; }
+.how-title {
+  font-family: var(--font-display); font-size: 24px; font-weight: 600;
+  color: var(--gold); text-align: center; letter-spacing: 0.08em;
+  width: fit-content; margin: 0 auto; padding: 2px 14px; background: var(--surface-glass2);
+}
+.hero-cta { display: block; margin: 24px auto 0; }
+.how-steps {
+  list-style: none; margin-top: 24px; padding: 0;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+}
+.how-steps li, .how-explain article {
+  background: var(--black-light); border: 1px solid var(--black-lighter);
+  padding: 18px; font-size: 13px; line-height: 1.6;
+}
+.how-n {
+  display: inline-grid; place-items: center; width: 26px; height: 26px;
+  border: 1px solid var(--gold-dim); border-radius: 50%;
+  color: var(--gold); font-size: 12px; margin-bottom: 10px;
+}
+.how-steps strong { display: block; color: var(--white); }
+.how-steps p, .how-explain p { margin-top: 6px; color: var(--white-dim); }
+.how-explain { margin-top: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.how-explain h4 { font-family: var(--font-display); font-size: 17px; color: var(--gold); font-weight: 600; }
+.how-explain a { display: inline-block; margin-top: 10px; color: var(--gold); font-size: 12px; }
+@media (max-width: 900px) { .how-steps { grid-template-columns: 1fr 1fr; } .how-explain { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .how-steps { grid-template-columns: 1fr; } .how { padding: 0 16px; } }
+
+/* ── Metadatos del reporte, arriba del acta ────────────────────────────── */
+.report-meta {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 22px;
+  padding-bottom: 18px; margin-bottom: 22px; border-bottom: 1px solid var(--gold-dim);
+  font-size: 12.5px;
+}
+.report-meta dt { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--white-dim); }
+.report-meta dd { margin-top: 3px; color: var(--white); overflow-wrap: anywhere; }
+.report-meta-dl { grid-column: 1 / -1; }
+:root[data-theme='light'] .report-meta dt,
+:root[data-theme='light'] .how-steps p,
+:root[data-theme='light'] .how-explain p,
+:root[data-theme='light'] .tier-label { font-weight: 600; }
+/* Pantalla angosta: el acta gana ancho y cada clausula apila etiqueta y valor */
+@media (max-width: 560px) {
+  .certificate { padding: 28px 20px 24px; }
+  .clause { flex-direction: column; gap: 2px; }
+  .clause dd { text-align: left; }
+}

@@ -9,6 +9,7 @@ import { I18nProvider, useI18n, type Lang } from './i18n';
 import { Landing } from './Landing';
 import { Entities } from './Entities';
 import { GuidedTour, type TourStep } from './GuidedTour';
+import { CopyButton } from './CopyButton';
 
 export function App() {
   return (
@@ -100,16 +101,7 @@ function Shell() {
   const lastAttestedAt = state?.ledger?.attestedAt;
   // Reloj: segundos epoch del server + tick local entre polls.
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const [copied, setCopied] = useState(false);
   const offset = useRef(0);
-
-  const copyContract = () => {
-    if (!state) return;
-    navigator.clipboard.writeText(state.contractAddress).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    });
-  };
 
   useEffect(() => {
     let alive = true;
@@ -185,7 +177,7 @@ function Shell() {
 
   const renderView = (v: View | undefined) =>
     v === 'auditor' ? (
-      <Certificate state={state} now={now} />
+      <Certificate state={state} now={now} latestTxId={emissions[0]?.txId ?? null} />
     ) : v === 'portal' ? (
       <Portal
         accounts={accounts}
@@ -231,14 +223,7 @@ function Shell() {
                 {t.network}: {state.network}
                 <br />
                 {t.contract} {state.contractAddress.slice(0, 20)}…{' '}
-                <button
-                  className="copy-btn"
-                  onClick={copyContract}
-                  title={t.copy_contract}
-                  aria-label={t.copy_contract}
-                >
-                  {copied ? '✓' : '⧉'}
-                </button>
+                <CopyButton text={state.contractAddress} label={t.copy_contract} />
               </>
             ) : (
               t.connecting
@@ -263,7 +248,7 @@ function Shell() {
           <main className="tabpanel">{renderView(activeView)}</main>
         </>
       ) : stage === 'landing' ? (
-        <Landing state={state} theme={theme} onEnter={() => setStage('entities')} />
+        <Landing state={state} now={now} theme={theme} onEnter={() => setStage('entities')} />
       ) : stage === 'entities' ? (
         <Entities state={state} now={now} onPick={pickSubrole} />
       ) : (
