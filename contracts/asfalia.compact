@@ -101,6 +101,19 @@ circuit ownerKeyFor(_secret: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "asfalia:owner:"), _secret]);
 }
 
+// Escalon de cobertura: el porcentaje mas alto de la tabla que los activos
+// cubren. Publica una COTA del ratio, nunca el ratio. 0 = no solvente.
+// a*100 >= l*k  <=>  a/l >= k%   (sin division: el circuito no la tiene barata)
+export circuit coverageTierOf(a: Uint<68>, l: Uint<68>): Uint<8> {
+  const a100 = a * 100;
+  return a100 >= l * 150 ? 150 as Uint<8>
+    : a100 >= l * 120 ? 120 as Uint<8>
+    : a100 >= l * 110 ? 110 as Uint<8>
+    : a100 >= l * 105 ? 105 as Uint<8>
+    : a100 >= l * 100 ? 100 as Uint<8>
+    : 0 as Uint<8>;
+}
+
 // --- Circuito principal -------------------------------------------------------
 
 // `now` lo declara el prover, pero el circuito lo valida contra el tiempo de
