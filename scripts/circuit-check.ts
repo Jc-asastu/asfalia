@@ -123,6 +123,27 @@ expect("pasivos > activos produce NO SOLVENTE", insolvente.ledger.verdict, false
   expect("un solo centavo de pasivo de mas rompe el veredicto", unCentavo.ledger.verdict, false);
 }
 
+console.log("\n  Circuito attest — escalon de cobertura\n");
+
+// Activos limpios: 1000,00 en un solo item, para que los bordes sean aritmetica exacta.
+const ASSETS_1000 = [1000_00n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
+const owing = (total: bigint) => makeClients([total, ...Array(15).fill(0n)]);
+const tier = (liab: bigint) => attest(ASSETS_1000, owing(liab)).ledger.coverageTier;
+
+expect("sin pasivos: escalon maximo (150)", tier(0n), 150n);
+expect("150% exacto: 666,66 de pasivo da 150", tier(666_66n), 150n);
+expect("un centavo arriba del borde de 150 baja a 120", tier(666_67n), 120n);
+expect("110% exacto: 909,09 da 110", tier(909_09n), 110n);
+expect("909,10 ya no cubre 110: cae a 105", tier(909_10n), 105n);
+expect("pasivos = activos: escalon 100", tier(1000_00n), 100n);
+expect("un centavo de mas: escalon 0", tier(1000_01n), 0n);
+{
+  const r = attest(ASSETS_1000, owing(909_09n));
+  expect("verdict y escalon nunca se contradicen (solvente)", r.ledger.verdict, r.ledger.coverageTier >= 100n);
+  const s = attest(ASSETS_1000, owing(1000_01n));
+  expect("verdict y escalon nunca se contradicen (insolvente)", s.ledger.verdict, s.ledger.coverageTier >= 100n);
+}
+
 console.log("\n  Circuito attest — privacidad\n");
 
 for (const [name, r, clients] of [
