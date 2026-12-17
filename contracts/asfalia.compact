@@ -36,6 +36,9 @@ export ledger assetsCommitment: Bytes<32>;
 // Raiz Merkle de las cuentas de clientes (los pasivos). El total que el
 // circuito uso para el veredicto es la suma de EXACTAMENTE estas hojas.
 export ledger liabilitiesRoot: Bytes<32>;
+// Escalon de cobertura (100/105/110/120/150, 0 si no solvente). Una cota
+// publica del ratio activos/pasivos — el ratio exacto nunca sale.
+export ledger coverageTier: Uint<8>;
 
 // Autoridad y politica fijadas al desplegar. `ownerKey` es solamente el hash
 // de una clave que nunca se publica; la tolerancia y la vigencia ya no son
@@ -152,7 +155,9 @@ export circuit attest(_ownerSecret: Bytes<32>, now: Uint<64>): [] {
 
   attestedAt = claimed;
   validUntil = (claimed + certificateValidity) as Uint<64>;
-  verdict = disclose(totalAssets >= totalLiabilities);
+  const tierNow = coverageTierOf(totalAssets, totalLiabilities);
+  coverageTier = disclose(tierNow);
+  verdict = disclose(tierNow >= 100);
 }
 
 // El settlement: la contraparte acepta el certificado. Dos condiciones y
